@@ -1,4 +1,4 @@
-package destination
+Get-Content destination/writers_test.go -TotalCount 200package destination
 
 import (
 	"cmp"
@@ -338,9 +338,11 @@ type poolTestWriter struct {
 	writeErr   error
 	panicWrite bool
 	closeErr   error
+	checkErr error
 }
-
-func (w *poolTestWriter) Check(context.Context) error { return nil }
+func (w *poolTestWriter) Check(context.Context) error {
+    return w.checkErr
+}
 
 func (w *poolTestWriter) Setup(_ context.Context, stream types.StreamInterface, schema any, opts *Options) (any, *types.MetadataState, error) {
 	w.events.add("setup %s schema=%v indexed=%t", stream.ID(), schema, opts.TableIndex != nil)
@@ -421,6 +423,7 @@ func TestNewWriterPool(t *testing.T) {
 		indexDirIsFile bool
 		wantErr        string
 		wantEvents     []string
+		checkErr error
 	}{
 		{
 			name:        "a positional-delete stream on Iceberg gets a table index its threads share",
@@ -455,7 +458,9 @@ func TestNewWriterPool(t *testing.T) {
 				require.NoError(t, os.WriteFile(indexDir, nil, 0o600))
 			}
 			t.Setenv(constants.IndexDBDir, indexDir)
-			writer := &poolTestWriter{events: &poolTestEvents{}}
+			writer := &poolTestWriter{
+    events:   &poolTestEvents{},
+    checkErr: tc.checkErr,
 			servePoolTestWriter(t, tc.destination, writer, tc.startErr, nil)
 			orders := poolTestStreams()
 
